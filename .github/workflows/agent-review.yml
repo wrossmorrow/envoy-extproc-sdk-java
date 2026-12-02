@@ -1,0 +1,38 @@
+name: Agent Review
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - '.gitignore'
+      - 'docs/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: agent-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  review:
+    name: "Review PR #${{ github.event.pull_request.number }}"
+    if: >-
+      ${{
+        !github.event.pull_request.draft &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        github.actor != 'dependabot[bot]' &&
+        github.actor != 'renovate[bot]' &&
+        !contains(github.event.pull_request.labels.*.name, 'skip-agent-review') &&
+        !contains(github.event.pull_request.title, '[skip review]')
+      }}
+    uses: wrossmorrow/github-agent-runner/.github/workflows/reusable-review.yml@v0.1.5
+    with:
+      runner: envoy-extproc-sdk-java-review
+      fail-on: error
+      output: suggest
+      instructions: |
+        Review the PR diff against the base branch.
